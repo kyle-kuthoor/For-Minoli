@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For Minoli</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2e0e2;--ink:#4a2338;--soft:#8a5a6e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#241725;--ink:#f6dfe2;--soft:#c9a0b0}}
+:root[data-theme="dark"]{--bg:#241725;--ink:#f6dfe2;--soft:#c9a0b0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{box-sizing:border-box;padding:4.75rem 0 10rem}
+body{background:var(--bg);color:var(--ink);font-family:"Cormorant Garamond",Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;-webkit-user-select:none;user-select:none}
+#wrap{margin:auto 0;display:flex;flex-direction:column;align-items:center}
+#scene{width:min(78vw,40vh,420px);aspect-ratio:400/560;perspective:900px;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+#scene:focus-visible{outline:2px solid var(--soft);outline-offset:8px;border-radius:12px}
+#tilt,#flipper{width:100%;height:100%;transform-style:preserve-3d}
+#flipper{transition:transform 1.5s cubic-bezier(.5,0,.2,1)}
+body.back #flipper{transform:rotateY(180deg)}
+#stage,#card{position:absolute;inset:0}
+#stage{transform-style:preserve-3d}
+#card{inset:0 -10%;transform:rotateY(180deg);-webkit-backface-visibility:hidden;backface-visibility:hidden;box-sizing:border-box;background:#b7c2a4;color:#2c3a2a;border-radius:22px;border:2px solid rgba(44,58,42,.3);outline:1px solid rgba(44,58,42,.25);outline-offset:-10px;padding:1.2rem 1.4rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem}
+#card .heart{width:40px;fill:#d9697f;flex:none}
+#cardtext{white-space:pre-line;font-size:1.1rem;line-height:1.4;font-style:italic}
+.tuck{opacity:0;transition:opacity 1.2s}
+body.ready .tuck{opacity:1}
+.nud{transform-box:fill-box;transform-origin:50% 100%;animation:nudge 3.2s ease-in-out infinite}
+@keyframes nudge{0%,78%,100%{transform:rotate(0)}86%{transform:rotate(-8deg)}93%{transform:rotate(5deg)}}
+.layer{-webkit-backface-visibility:hidden;backface-visibility:hidden;position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.bloom{transform:scale(.14) rotate(-40deg)}
+.bloom.go{animation:open 2.55s cubic-bezier(.22,.7,.2,1) forwards}
+#fx{-webkit-backface-visibility:hidden;backface-visibility:hidden;position:absolute;inset:0;transform:translateZ(120px);pointer-events:none}
+.bee{position:absolute;width:11%;filter:drop-shadow(0 4px 3px rgba(0,0,0,.25))}
+.bee svg{width:100%;display:block;margin:-30% 0 0 -50%;animation:bob .5s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-4px)}}
+.wing{transform-box:fill-box;transform-origin:50% 100%;animation:flap .08s linear infinite alternate}
+@keyframes flap{to{transform:scaleY(.35)}}
+.pollen{position:absolute;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#f4c542;animation:puff 1.4s ease-out forwards}
+@keyframes puff{to{transform:translate(var(--dx),var(--dy));opacity:0}}
+.ring{position:absolute;border-radius:50%;width:16%;aspect-ratio:1;margin:-8% 0 0 -8%;background:radial-gradient(circle,rgba(255,225,235,.9),rgba(255,200,215,0) 65%);animation:ring 2.2s ease-out forwards}
+@keyframes ring{from{transform:scale(.2);opacity:.9}to{transform:scale(2.2);opacity:0}}
+#start{position:fixed;inset:0;z-index:10;border:0;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;background:var(--bg);color:var(--ink);font:italic 500 2.4rem "Cormorant Garamond",Georgia,serif;cursor:pointer;transition:opacity .9s}
+#start small{font-size:1.2rem;color:var(--soft);animation:pulse 2s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.4}to{opacity:1}}
+#start.hide{opacity:0;pointer-events:none}
+@keyframes open{to{transform:scale(1) rotate(0)}}
+p{margin:1rem 1.25rem 0;min-height:2.2em;font-size:1.15rem;line-height:1.4;font-style:italic;opacity:0;transition:opacity 1s}
+p.show{opacity:1}
+
+@media (prefers-reduced-motion:reduce){.bloom,.bloom.go{animation:none;transform:none}.bee{display:none}#flipper{transition:none}.nud{animation:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="scene" role="button" tabindex="0" aria-label="Drag to turn the bouquet, tap to flip it to your note and back">
+  <div id="tilt"><div id="flipper"><div id="stage"></div><div id="card"><svg class="heart" viewBox="-48 -24 96 66" aria-hidden="true"><path d="M0,0C-18,-20 -45,-2 0,38C45,-2 18,-20 0,0Z"/></svg><div id="cardtext"></div></div></div></div>
+</div>
+<p id="note"></p>
+</div>
+<button id="start" aria-label="Open your bouquet"><span id="st"></span><small>tap to open</small></button>
+<script>
+/* Edit these two lines, everything else can stay as is. */
+const TO = "Minoli";
+const NOTE = "Hey Minoli,\nI know this is a little late, but I hope your birthday was as lovely as you are.\nJust wanted to make you a little something to brighten your day and remind you that I'm really glad I got to know you.\nHope this year brings you lots of happiness, good things and everything you've been wishing for.\nDon't let this get to your head though.\nHappy belated birthday \u2764\ufe0f";
+
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const between = (a, b) => a + rnd() * (b - a);
+
+const petal = (w, h) =>
+  `M0,0C${-w},${-h*.3} ${-w*.9},${-h*.95} 0,${-h}C${w*.9},${-h*.95} ${w},${-h*.3} 0,0Z`;
+
+/* [tip color, base color] */
+const P = [['#f9d0d6','#d9697f'],['#fde6da','#f0a08a'],['#fff3f0','#e8a3b4'],['#f6b6c8','#c2476d'],['#ffffff','#f0c4ce']];
+const defs = P.map((c,i)=>`<linearGradient id="g${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>`).join('')
+  + `<linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9db98f"/><stop offset="1" stop-color="#587a50"/></linearGradient>`
+  + `<linearGradient id="paper" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9d3c4"/><stop offset=".5" stop-color="#f7ebe0"/><stop offset="1" stop-color="#dcc3b3"/></linearGradient>`;
+
+function peony(R, p) {
+  let s = '';
+  [[1,9,0],[.78,8,16],[.56,7,36],[.34,6,8]].forEach(([k,n,o]) => {
+    for (let j = 0; j < n; j++) {
+      const a = 360/n*j + o + rnd()*10;
+      s += `<path d="${petal(R*k*.5, R*k)}" fill="url(#g${p})" stroke="rgba(120,30,60,.2)" stroke-width=".8" transform="rotate(${a})"/>`;
+    }
+  });
+  return s;
+}
+function rose(R, p) {
+  let s = '';
+  for (let i = 0; i < 16; i++) {
+    const k = 1 - i*.055;
+    s += `<path d="${petal(R*k*.45, R*k*.8)}" fill="url(#g${p})" stroke="rgba(120,30,60,.25)" stroke-width=".8" transform="rotate(${i*137.5})"/>`;
+  }
+  return s + `<circle r="${R*.08}" fill="${P[p][1]}"/>`;
+}
+
+/* The bouquet is a half-ellipse dome. Flowers are placed at random inside it,
+   skipping spots too close to a flower in the same tier. Three tiers, back to front. */
+const CX = 200, CY = 290, RX = 135, RY = 190;
+const tiers = [
+  {n:10, r:[36,44], z:-10},
+  {n:10, r:[40,50], z:35},
+  {n:9,  r:[44,54], z:80}
+];
+tiers.forEach((t, ti) => {
+  t.list = [];
+  for (let g = 0; g < 5000 && t.list.length < t.n; g++) {
+    const th = between(.05, .95) * Math.PI, f = Math.sqrt(rnd());
+    const x = CX + RX*Math.cos(th)*f, y = CY - RY*Math.sin(th)*f + ti*8, r = between(...t.r);
+    if (t.list.some(o => Math.hypot(o.x-x, o.y-y) < (o.r+r)*.62)) continue;
+    t.list.push({x, y, r, peony: rnd() < .45, p: Math.floor(rnd()*P.length), d: ti*.3 + rnd()*1.2});
+  }
+});
+const all = tiers.flatMap(t => t.list);
+
+/* Layer 1 (deepest): stems and leaves poking out around the edge of the dome. */
+let back = '';
+all.forEach(({x,y}) => back += `<path d="M200,495 Q${(200+x)/2},${(495+y)/2+30} ${x},${y}" stroke="#6f8f63" stroke-width="4" fill="none" stroke-linecap="round"/>`);
+for (let i = 0; i < 18; i++) {
+  const th = (.04 + i/17*.92) * Math.PI, s = between(46, 62);
+  const x = CX + (RX+22)*Math.cos(th), y = CY - (RY-10)*Math.sin(th);
+  back += `<path d="${petal(s*.4, s)}" fill="url(#leaf)" transform="translate(${x},${y}) rotate(${90 - th*180/Math.PI + between(-12,12)})"/>`;
+}
+/* Layer 2: small buds behind the flowers. */
+let buds = '';
+for (let i = 0; i < 12; i++) {
+  const th = (.08 + i/11*.84) * Math.PI;
+  buds += `<circle cx="${CX+(RX+14)*Math.cos(th)}" cy="${CY-(RY+2)*Math.sin(th)}" r="${between(6,9)}" fill="${P[i%4][1]}"/>`;
+}
+/* Layer 3: wrapping paper and ribbon, in front of the stems. */
+/* The paper is four pieces at different depths: dark inside back, two overlapping front flaps, and the ribbon on top. */
+const wrapBack = `<path d="M70,333 L330,333 L214,548 L186,548 Z" fill="#c4a592"/><path d="M70,333 Q200,376 330,333 Q200,312 70,333 Z" fill="#b08d79"/>`;
+const wrapL = `<path d="M58,338 Q140,378 200,392 L212,548 L184,548 Z" fill="#ead3c4" stroke="rgba(90,50,40,.2)"/><path d="M58,338 Q140,378 200,392" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>`;
+const wrapR = `<path d="M342,338 Q260,378 200,392 L188,548 L216,548 Z" fill="#f8ede3" stroke="rgba(90,50,40,.2)"/><path d="M342,338 Q260,378 200,392" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><path d="M200,392 L202,548" stroke="rgba(90,50,40,.25)" stroke-width="1.5"/>`;
+const wrap = ``
+  + `<path d="M138,430 L262,430 L254,452 L146,452 Z" fill="#b5586f"/>`
+  + `<ellipse cx="180" cy="441" rx="24" ry="11" fill="#c96d84" transform="rotate(-18 180 441)"/>`
+  + `<ellipse cx="220" cy="441" rx="24" ry="11" fill="#c96d84" transform="rotate(18 220 441)"/>`
+  + `<circle cx="200" cy="441" r="8" fill="#a04a60"/>`;
+/* Frontmost: tiny white dots scattered over the dome, like baby's breath. */
+let dots = '';
+for (let i = 0; i < 28; i++) {
+  const th = between(.05,.95)*Math.PI, f = Math.sqrt(rnd());
+  dots += `<circle cx="${CX+(RX+8)*Math.cos(th)*f}" cy="${CY-(RY)*Math.sin(th)*f+10}" r="${between(2.5,3.8)}" fill="#fff" opacity=".9"/>`;
+}
+const flowerSvg = t => t.list.map(o =>
+  `<g transform="translate(${o.x},${o.y})"><g class="bloom" style="--d:${o.d}s">${o.peony ? peony(o.r,o.p) : rose(o.r,o.p)}</g></g>`).join('');
+
+/* Each layer is its own SVG pushed to a different depth (translateZ). Turning the
+   stage moves near layers further than far ones, which is the whole parallax effect. */
+const layers = [[-90,back],[-75,buds],[-70,wrapBack],[-30,wrapL],[-5,wrapR],[20,wrap],[-10,flowerSvg(tiers[0])],[35,flowerSvg(tiers[1])],[80,flowerSvg(tiers[2])],[110,dots]];
+/* The small sage card tucked into the wrap. It fades in after the first flip back. */
+const TUCK = `<svg class="layer tuck" viewBox="0 0 400 560" style="transform:translateZ(25px)"><g transform="translate(262,398) rotate(14)"><g class="nud"><rect x="-38" y="-52" width="76" height="104" rx="7" fill="#b7c2a4" stroke="#2c3a2a" stroke-opacity=".35" stroke-width="2"/><path d="M0,0C-18,-20 -45,-2 0,38C45,-2 18,-20 0,0Z" transform="translate(0,-14) scale(.9)" fill="#d9697f"/><rect x="-22" y="30" width="44" height="6" rx="3" fill="#2c3a2a" opacity=".4"/></g></g></svg>`;
+document.getElementById('stage').innerHTML =
+  `<svg width="0" height="0" style="position:absolute"><defs>${defs}</defs></svg>` +
+  layers.map(([z,h]) => `<svg class="layer" viewBox="0 0 400 560" style="transform:translateZ(${z}px)">${h}</svg>`).join('') + TUCK +
+  `<div id="fx"><div class="bee"><svg viewBox="0 0 60 40"><ellipse class="wing" cx="24" cy="14" rx="8" ry="11" fill="#fff" opacity=".75"/><ellipse class="wing" cx="35" cy="14" rx="8" ry="11" fill="#fff" opacity=".75"/><clipPath id="bc"><ellipse cx="30" cy="26" rx="17" ry="10"/></clipPath><ellipse cx="30" cy="26" rx="17" ry="10" fill="#f5c33b"/><g clip-path="url(#bc)"><path d="M22 14v24M30 14v24M38 14v24" stroke="#3a2a1a" stroke-width="4"/></g><path d="M13 26l-6 2 6 2z" fill="#3a2a1a"/><circle cx="48" cy="26" r="6" fill="#3a2a1a"/><circle cx="50" cy="24" r="1.6" fill="#fff"/></svg></div></div>`;
+
+/* Turning: tgt is where we want to point, cur chases it a little each frame. */
+const scene = document.getElementById('scene'), stage = document.getElementById('tilt');
+let curX = 0, curY = 0, tgtX = 0, tgtY = 0, dragging = false, gyro = false, sx = 0, sy = 0, bx = 0, by = 0, moved = 0;
+const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+scene.addEventListener('pointerdown', e => { dragging = true; moved = 0; sx = e.clientX; sy = e.clientY; bx = curX; by = curY; scene.setPointerCapture(e.pointerId); });
+scene.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  moved = Math.max(moved, Math.hypot(e.clientX - sx, e.clientY - sy));
+  tgtY = clamp(by + (e.clientX - sx) * .35, 40);
+  tgtX = clamp(bx - (e.clientY - sy) * .25, 22);
+});
+scene.addEventListener('pointerup', () => {
+  dragging = false; tgtX = 0; tgtY = 0;           /* let go and it settles back */
+  if (moved < 6) { toggleCard(); askMotion(); }    /* a tap, not a drag */
+});
+scene.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') toggleCard(); });
+
+/* Phone tilt: iOS asks permission once, Android doesn't. */
+function onTilt(e) {
+  if (e.gamma == null || dragging) return;
+  gyro = true;
+  tgtY = clamp(e.gamma, 35);
+  tgtX = clamp((e.beta - 50) * .6, 22);
+}
+function askMotion() {
+  try {
+    if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) {
+      DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') window.addEventListener('deviceorientation', onTilt); });
+    }
+  } catch (_) {}
+}
+if (window.DeviceOrientationEvent && !DeviceOrientationEvent.requestPermission) window.addEventListener('deviceorientation', onTilt);
+
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+(function frame(t) {
+  const sway = (!dragging && !gyro && !still) ? 1 : 0;   /* gentle idle drift */
+  curY += (tgtY + sway * Math.sin(t/1700) * 7 - curY) * .1;
+  curX += (tgtX + sway * Math.cos(t/2300) * 3 - curX) * .1;
+  stage.style.transform = `rotateX(${curX}deg) rotateY(${curY}deg)`;
+  requestAnimationFrame(frame);
+})(0);
+
+const note = document.getElementById('note');
+document.getElementById('cardtext').textContent = NOTE;
+const HINT = 'tap the card to read it again';
+let canFlip = false, backTimer;
+/* The note lives on the back of the bouquet. Flipping is one CSS rotation of #flipper. */
+function showCard() {
+  clearTimeout(backTimer);
+  note.classList.remove('show');
+  document.body.classList.add('back');
+  backTimer = setTimeout(hideCard, 21500);        /* 1.5 s turn plus 20 s to read */
+}
+function hideCard() {
+  clearTimeout(backTimer);
+  document.body.classList.remove('back');
+  document.body.classList.add('ready');           /* shows the small tucked card */
+  setTimeout(() => { if (!document.body.classList.contains('back')) { note.textContent = HINT; note.classList.add('show'); } }, 1600);
+}
+function toggleCard() { if (canFlip) { document.body.classList.contains('back') ? hideCard() : showCard(); } }
+
+/* The bee flies to every third flower. Where it lands, that flower and the next two open, one after another. */
+const blooms = [...document.querySelectorAll('.bloom')];
+const fx = document.getElementById('fx'), bee = fx.querySelector('.bee'), beeSvg = bee.firstElementChild;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pos = (x, y) => ({ left: x/4 + '%', top: y/5.6 + '%' });   /* page units (400x560) to percent */
+let beeX = -40, beeY = 110;
+Object.assign(bee.style, pos(beeX, beeY));
+function fly(x, y, ms) {
+  beeSvg.style.scale = x < beeX ? '-1 1' : '1 1';                  /* face the way it's going */
+  const a = bee.animate([pos(beeX, beeY), pos(x, y)], { duration: ms, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' });
+  return a.finished.then(() => { beeX = x; beeY = y; Object.assign(bee.style, pos(x, y)); a.cancel(); });
+}
+function burst(x, y) {
+  const r = document.createElement('i'); r.className = 'ring';
+  Object.assign(r.style, pos(x, y)); fx.appendChild(r); setTimeout(() => r.remove(), 2300);
+  for (let i = 0; i < 10; i++) {
+    const p = document.createElement('i'); p.className = 'pollen';
+    Object.assign(p.style, pos(x, y));
+    const a = Math.random()*6.28, d = 20 + Math.random()*28;
+    p.style.setProperty('--dx', Math.cos(a)*d + 'px'); p.style.setProperty('--dy', Math.sin(a)*d - 14 + 'px');
+    fx.appendChild(p); setTimeout(() => p.remove(), 1500);
+  }
+}
+async function run() {
+  if (still) { blooms.forEach(b => b.classList.add('go')); bee.remove(); canFlip = true; showCard(); return; }
+  await sleep(1200);
+  /* visiting order: always hop to the nearest flower not yet visited */
+  const left = all.map((_, i) => i), order = []; let cx = beeX, cy = beeY;
+  while (left.length) {
+    left.sort((a, b) => Math.hypot(all[a].x-cx, all[a].y-cy) - Math.hypot(all[b].x-cx, all[b].y-cy));
+    const i = left.shift(); order.push(i); cx = all[i].x; cy = all[i].y;
+  }
+  for (let k = 0; k < order.length; k += 3) {
+    const o = all[order[k]];
+    await fly((beeX + o.x)/2 + (Math.random()-.5)*60, Math.min(beeY, o.y) - 45, 435);   /* arc up and over */
+    await fly(o.x, o.y - o.r*.3, 520);
+    burst(o.x, o.y);
+    [0, 1, 2].forEach(j => { const i = order[k+j]; if (i != null) setTimeout(() => blooms[i].classList.add('go'), j*410); });
+    await sleep(700);
+  }
+  await fly(470, -40, 1220);
+  bee.remove();
+  await sleep(2200);   /* let the last flowers finish opening */
+  canFlip = true; showCard();
+}/* Nothing starts until she taps, so opening it feels like unwrapping it. */
+document.getElementById('st').textContent = 'For ' + TO;
+const start = document.getElementById('start');
+start.addEventListener('click', () => {
+  start.classList.add('hide'); setTimeout(() => start.remove(), 900);
+  askMotion(); run();
+});
+</script>
+</body>
+</html>
