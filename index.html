@@ -48,6 +48,17 @@ body.ready .tuck{opacity:1}
 @keyframes open{to{transform:scale(1) rotate(0)}}
 p{margin:1rem 1.25rem 0;min-height:2.2em;font-size:1.15rem;line-height:1.4;font-style:italic;opacity:0;transition:opacity 1s}
 p.show{opacity:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:pre-line}
+@media (max-height:700px) and (orientation:portrait){#cardtext{font-size:.95rem}#card .heart{width:32px}}
+@media (orientation:landscape) and (max-height:520px){
+  body{padding:.75rem max(env(safe-area-inset-right),.75rem) .75rem max(env(safe-area-inset-left),.75rem)}
+  #scene{width:min(calc((100vh - 6.5rem)/1.4),40vw)}
+  #card{inset:-4% auto;left:50%;width:min(84vw,640px);margin-left:calc(min(84vw,640px)/-2);padding:.7rem 1.2rem;gap:.3rem}
+  #card .heart{width:26px}
+  #cardtext{font-size:1rem;line-height:1.35}
+  p{margin-top:.4rem;font-size:1rem}
+}
+@supports (height:100dvh){@media (orientation:landscape) and (max-height:520px){#scene{width:min(calc((100dvh - 6.5rem)/1.4),40vw)}}}
 
 @media (prefers-reduced-motion:reduce){.bloom,.bloom.go{animation:none;transform:none}.bee{display:none}#flipper{transition:none}.nud{animation:none}}
 </style>
@@ -55,10 +66,11 @@ p.show{opacity:1}
 <body>
 <div id="wrap">
 <div id="scene" role="button" tabindex="0" aria-label="Drag to turn the bouquet, tap to flip it to your note and back">
-  <div id="tilt"><div id="flipper"><div id="stage"></div><div id="card"><svg class="heart" viewBox="-48 -24 96 66" aria-hidden="true"><path d="M0,0C-18,-20 -45,-2 0,38C45,-2 18,-20 0,0Z"/></svg><div id="cardtext"></div></div></div></div>
+  <div id="tilt"><div id="flipper"><div id="stage"></div><div id="card" aria-hidden="true"><svg class="heart" viewBox="-48 -24 96 66" aria-hidden="true"><path d="M0,0C-18,-20 -45,-2 0,38C45,-2 18,-20 0,0Z"/></svg><div id="cardtext"></div></div></div></div>
 </div>
 <p id="note"></p>
 </div>
+<div id="sr" class="sr" aria-live="polite"></div>
 <button id="start" aria-label="Open your bouquet"><span id="st"></span><small>tap to open</small></button>
 <script>
 /* Edit these two lines, everything else can stay as is. */
@@ -204,33 +216,53 @@ const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const note = document.getElementById('note');
 document.getElementById('cardtext').textContent = NOTE;
 const HINT = 'tap the card to read it again';
-let canFlip = false, backTimer;
+const LABEL_FRONT = 'Bouquet of flowers. Tap to read your note.', LABEL_BACK = 'Your note. Tap to turn back to the bouquet.';
+const sr = document.getElementById('sr');
+scene.setAttribute('aria-label', LABEL_FRONT);
+let canFlip = false, backTimer, skipping = false, skipNow;
+const skipP = new Promise(r => skipNow = r);
 /* The note lives on the back of the bouquet. Flipping is one CSS rotation of #flipper. */
 function showCard() {
   clearTimeout(backTimer);
   note.classList.remove('show');
   document.body.classList.add('back');
+  sr.textContent = NOTE;                          /* screen readers get the note from this hidden live region */
+  scene.setAttribute('aria-label', LABEL_BACK);
   backTimer = setTimeout(hideCard, 21500);        /* 1.5 s turn plus 20 s to read */
 }
 function hideCard() {
   clearTimeout(backTimer);
   document.body.classList.remove('back');
   document.body.classList.add('ready');           /* shows the small tucked card */
+  sr.textContent = '';
+  scene.setAttribute('aria-label', LABEL_FRONT);
   setTimeout(() => { if (!document.body.classList.contains('back')) { note.textContent = HINT; note.classList.add('show'); } }, 1600);
 }
-function toggleCard() { if (canFlip) { document.body.classList.contains('back') ? hideCard() : showCard(); } }
+/* A tap before the first flip skips the bee and opens every flower at once. */
+function skipBloom() {
+  if (skipping || canFlip) return;
+  skipping = true; skipNow();
+  blooms.forEach(b => b.classList.add('go'));
+  bee.remove();
+}
+function toggleCard() {
+  if (canFlip) { document.body.classList.contains('back') ? hideCard() : showCard(); }
+  else skipBloom();
+}
 
 /* The bee flies to every third flower. Where it lands, that flower and the next two open, one after another. */
 const blooms = [...document.querySelectorAll('.bloom')];
 const fx = document.getElementById('fx'), bee = fx.querySelector('.bee'), beeSvg = bee.firstElementChild;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const sleep = ms => Promise.race([wait(ms), skipP]);   /* ends early if she taps to skip */
 const pos = (x, y) => ({ left: x/4 + '%', top: y/5.6 + '%' });   /* page units (400x560) to percent */
 let beeX = -40, beeY = 110;
 Object.assign(bee.style, pos(beeX, beeY));
 function fly(x, y, ms) {
+  if (skipping) return Promise.resolve();
   beeSvg.style.scale = x < beeX ? '-1 1' : '1 1';                  /* face the way it's going */
   const a = bee.animate([pos(beeX, beeY), pos(x, y)], { duration: ms, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' });
-  return a.finished.then(() => { beeX = x; beeY = y; Object.assign(bee.style, pos(x, y)); a.cancel(); });
+  return Promise.race([a.finished, skipP]).then(() => { if (!skipping) { beeX = x; beeY = y; Object.assign(bee.style, pos(x, y)); } a.cancel(); });
 }
 function burst(x, y) {
   const r = document.createElement('i'); r.className = 'ring';
@@ -253,6 +285,7 @@ async function run() {
     const i = left.shift(); order.push(i); cx = all[i].x; cy = all[i].y;
   }
   for (let k = 0; k < order.length; k += 3) {
+    if (skipping) break;
     const o = all[order[k]];
     await fly((beeX + o.x)/2 + (Math.random()-.5)*60, Math.min(beeY, o.y) - 45, 435);   /* arc up and over */
     await fly(o.x, o.y - o.r*.3, 520);
@@ -262,7 +295,7 @@ async function run() {
   }
   await fly(470, -40, 1220);
   bee.remove();
-  await sleep(2200);   /* let the last flowers finish opening */
+  await wait(skipping ? 2700 : 2200);   /* let the last flowers finish opening */
   canFlip = true; showCard();
 }/* Nothing starts until she taps, so opening it feels like unwrapping it. */
 document.getElementById('st').textContent = 'For ' + TO;
